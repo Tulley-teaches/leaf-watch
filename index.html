@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leaf Watch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Leaf Watch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14301d">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAE0UlEQVR4Xu3drXIUQRTF8Q6FisGgg8ZEwIvEYMBG8zDRsShMXgQTgwYdg4lGTDE1bKZn505P9z235/9TFNSSzN2zZ+erdy+uPn9IwJxXjAU5hAOEA3Y0B2gO2NEcoDlgR3OA5oAdzQGaA3Y0B2gO2NEcoDlgR3OA5oAdzQGaA3Y0B2gO2NEcoDlgR3OA5oAdzQGaA3Y0B2gO2NEcoDlgR3OA5oAdzYGs14edzePN88ttv7t/+nr79uXfXz9cHnBQBwrHbBpWOnnsQbLSeThKArFg+t92HJQ+w1EpE7PGn9VfSnoLR8tYnBh+dE8R6SccjrGY6ikiFx18SO1esbi7fxqe5tkDlg2it0js5tgrFpVEb5Go4RCPRR9vNCHPkAZKxiji7xysOSKO+CQfgXZEIjVH6GRErJAw4egjGYMo2xIjHFGmuV6ILQoQjhBz3EB/u9TDoT/BEuJbJx0O8dntQnkbdcOhPLV9yW6paDjaz2u8sJLSf39uo/32rqEYDs1J1Sa41XLhEJxRM2rbLhcO6NAKh9pLpz2pCRSF49e3HzuOT2oujnTmUHpVNpePd18+Os4XuygNR85CqczmRuflouDx5lnhyn6tcCzI5ebP9/cKTwxGDuHIefPp5+w/HTM0CuUhFA5raFI6aG6aqbI0Yd+jmA2sZTM9dz7aa4FCCd89jyrNsXCo4p4brFclHAtOcjMepOR2OA7Od8+jdThycm8EhMaRSjisoUmJ3FSnHo4FlE1tRddWClU6K2o9VBFXaUpreIYD4ggHsggH9MLh+FYajtesaA7oNYeO2QsrLgsU1NAcoDlgR3OA5oAdzQGaA3ZFzcFtXX0rvWTPoqaOlYYjx7qoCYJqhWMBi5qiKFqa0Gafo+rNO7lz56MjL1BwaA6rhXuMq+YGReHIrU9p0ygL9xgTml0UhSOHRU19qBKOBSxqsnJcEdk6HDmsMxCkEg5raFjU1IB6OBZQNrUVXVspV+MNtadDlRrzWc85HFDmHw7fF4cy98n4hwOyJMLh9RI5e2HFcYGC10ymJMIBTSrhUHih6BCZhko4IEgoHCIvF3c6cxAKR0pCc/Gik4yUxMIBKVrNcfDykKoN0eZQm1Ebgltd1Bz1bgcUnFRVmttbesm+3qKm64dLr487akwzGSl5LE0wfcNXvXysOXc+qrdAQTYZKRU3xwamsum7P5ST4ROOnIXQ1OsPR+LJ0AqHNTShv6lJPxml4WBR0zYhklEajhwWNS2Ikoxa4VjgXjaOAsViUHqeYy/dhyZcMoTC0fE7VMRYaDXHBmPZnBzo6nwtXNxYhA/HaHgOxogoLGqKHot+wjE4iYiXPmIxKPrYJ1lnz6iaLqwMzl5e6SkWvTXH1Pg8nU1Juf4yMVI5lK1k+sztGJSOAzHVeThm6ySldGsP40ECMVV0Jxj6RjiQRThAOGBHc4DmgB3NAZpj4vbp94ZEbHtUaDQHaA7Y0RygOWBHc4DmgB3NAZoDdjQHaA7Y0RygOf4puURS8tiIaA7QHLCjOUBzwI7mQNaBVrwN7t9eEYeVaA6wzwE7mgM0B+xoDtAcsKM5QHPAjuYAzQE7mgM0B+xoDtAcsKM5QHPAjuYAzQE7mgM0B+xoDtAcsKM5QHPAjuYAzQE7mgM0B+z+AgQ8YGajqDCDAAAAAElFTkSuQmCC">
+<style>
+:root{--bg:#10231a;--card:#183226;--card2:#1f3f2f;--ink:#f1f5ee;--mute:#9db5a5;--acc:#f0aa28;--low:#4ea36b;--med:#e8b030;--high:#e2603f;--line:#2b4d3b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 14px calc(84px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:18px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px}
+textarea{min-height:64px;resize:vertical}
+button{background:var(--acc);color:#1a1405;border:0;border-radius:10px;padding:12px 16px;font-weight:700;width:100%;margin-top:10px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{width:auto;padding:7px 12px;font-size:13px;margin:0}
+.row{display:flex;gap:10px}.row>*{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mute);border-radius:0;margin:0;padding:14px 4px;font-weight:600;font-size:14px}
+nav button.on{color:var(--acc)}
+.banner{border-left:5px solid var(--acc)}
+.banner b{font-size:17px}
+.day{display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--card);border-radius:12px;margin:8px 0}
+.day.past{opacity:.7}.day.today{outline:2px solid var(--acc)}
+.dl{width:62px;font-size:13px}.dl b{display:block;font-size:15px}
+.mid{flex:1;min-width:0}
+.bar{height:9px;background:var(--card2);border-radius:5px;overflow:hidden;margin:5px 0}
+.bar i{display:block;height:100%}
+.meta{font-size:12px;color:var(--mute)}
+.pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;color:#101010}
+.Low{background:var(--low)}.Medium{background:var(--med)}.High{background:var(--high)}
+.big{font-size:20px;font-weight:800;text-align:right;min-width:62px}
+.big small{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+.err{color:#ffb4a2}.hide{display:none}
+.log{border-top:1px solid var(--line);padding:10px 0}
+.log:first-child{border-top:0}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+</style>
+</head>
+<body>
+<h1>🍂 Leaf Watch</h1>
+<div class="sub">Gust-driven leaf-drop outlook · Gwinnett County &amp; metro Atlanta</div>
+
+<section id="tab-outlook">
+  <div class="card">
+    <label for="addr">Property address</label>
+    <input id="addr" placeholder="123 Main St, Lawrenceville, GA" autocomplete="street-address">
+    <button id="go">Check gust outlook</button>
+    <div id="msg" class="note"></div>
+  </div>
+  <div id="result"></div>
+</section>
+
+<section id="tab-log" class="hide">
+  <div class="card">
+    <b>Log a job</b>
+    <label>Address</label><input id="l-addr">
+    <div class="row">
+      <div><label>Lot size (sq ft)</label><input id="l-lot" type="number" inputmode="numeric"></div>
+      <div><label>Time spent (min)</label><input id="l-min" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label>Leaves BEFORE</label><select id="l-before"></select></div>
+      <div><label>Leaves AFTER</label><select id="l-after"></select></div>
+    </div>
+    <label>Trees on property (species, pines, etc.)</label><input id="l-trees" placeholder="2 oaks, 3 loblolly pines, sweetgum">
+    <label>Notes (wind that day, return visit needed?)</label><textarea id="l-notes"></textarea>
+    <button id="l-save">Save job</button>
+  </div>
+  <div class="card"><b>Past jobs</b><div id="loglist"></div>
+    <div class="row"><button class="ghost small" id="l-export">Export CSV</button></div>
+    <textarea id="l-csv" class="hide" readonly></textarea>
+  </div>
+</section>
+
+<section id="tab-set" class="hide">
+  <div class="card">
+    <b>Gust thresholds (mph)</b>
+    <div class="note">An hour at or above a level adds points: Level 1 = 1, Level 2 = 2, Level 3 = 3. Tune these as you learn what really knocks leaves loose.</div>
+    <div class="row">
+      <div><label>Level 1</label><input id="t1" type="number" inputmode="numeric"></div>
+      <div><label>Level 2</label><input id="t2" type="number" inputmode="numeric"></div>
+      <div><label>Level 3</label><input id="t3" type="number" inputmode="numeric"></div>
+    </div>
+    <label>Max gust you can still work effectively in (mph)</label>
+    <input id="tw" type="number" inputmode="numeric">
+    <button id="s-save">Save settings</button>
+    <button class="ghost" id="s-reset">Reset to defaults</button>
+  </div>
+  <div class="card note">
+    <b>How the score works</b><br>
+    Each hour's gust earns points (levels above). Points become a wind-trigger chance, which is multiplied by a time-of-year weight for the Atlanta area (low in summer, rising through October, peaking early to mid November, tapering in December). This is a starting estimate, not a calibrated forecast. Your job log is how it gets better.
+  </div>
+</section>
+
+<nav>
+  <button data-tab="outlook" class="on">Outlook</button>
+  <button data-tab="log">Job log</button>
+  <button data-tab="set">Settings</button>
+</nav>
+
+<script>
+// <core>
+const DEFAULTS = {t1:15, t2:25, t3:35, work:20};
+const SEASON = [[1,0.08],[32,0.04],[243,0.04],[258,0.12],[274,0.30],[288,0.65],[305,0.95],[319,1.0],[335,0.70],[349,0.35],[365,0.15]];
+function dayOfYear(ds){const [y,m,d]=ds.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,1))/864e5)+1;}
+function seasonWeight(ds){
+  const n=Math.min(dayOfYear(ds),365);
+  for(let i=1;i<SEASON.length;i++){
+    const [d0,v0]=SEASON[i-1],[d1,v1]=SEASON[i];
+    if(n<=d1) return v0+(v1-v0)*((n-d0)/(d1-d0||1));
+  }
+  return SEASON[SEASON.length-1][1];
+}
+function windPoints(g,s){return g>=s.t3?3:g>=s.t2?2:g>=s.t1?1:0;}
+function compass(deg){
+  if(deg==null||isNaN(deg)) return '–';
+  return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(deg/22.5)%16];
+}
+function labelFor(p){return p<25?'Low':p<55?'Medium':'High';}
+function addDays(ds,n){const [y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10);}
+// hourly = Open-Meteo hourly block. today = 'YYYY-MM-DD'
+function buildDays(hourly,today,s){
+  const by={};
+  hourly.time.forEach((t,i)=>{
+    const ds=t.slice(0,10);
+    (by[ds]=by[ds]||[]).push({g:hourly.wind_gusts_10m[i],w:hourly.wind_speed_10m[i],dir:hourly.wind_direction_10m[i],p:hourly.precipitation?hourly.precipitation[i]:0});
+  });
+  const out=[];
+  for(let k=-3;k<=5;k++){
+    const ds=addDays(today,k), hrs=(by[ds]||[]).filter(h=>h.g!=null);
+    if(!hrs.length) continue;
+    let max=hrs[0],pts=0,rain=0,over=0;
+    hrs.forEach(h=>{if(h.g>max.g)max=h;pts+=windPoints(h.g,s);rain+=h.p||0;if(h.g>=s.t1)over++;});
+    const pWind=1-Math.exp(-pts/10), season=seasonWeight(ds);
+    const prob=Math.round(pWind*season*100);
+    out.push({ds,k,maxGust:Math.round(max.g),dirAtMax:max.dir,hoursOver:over,rain:Math.round(rain*10)/10,
+      pWind:Math.round(pWind*100),season:Math.round(season*100),prob,label:labelFor(prob),workable:max.g<=s.work});
+  }
+  return out;
+}
+function recommend(days,s){
+  const fut=days.filter(d=>d.k>=0);
+  if(!fut.length) return {text:'No forecast data.'};
+  const drops=fut.filter(d=>d.prob>=25);
+  if(!drops.length){
+    const calm=fut.filter(d=>d.workable).sort((a,b)=>a.maxGust-b.maxGust)[0];
+    return calm?{text:'No strong leaf-drop wind expected. Any calm day works; best is '+calm.ds+' (gusts '+calm.maxGust+' mph).',ds:calm.ds}
+               :{text:'No strong leaf-drop wind expected, but gusts exceed your working limit all week.'};
+  }
+  const lastDrop=drops[drops.length-1];
+  const after=fut.filter(d=>d.k>lastDrop.k&&d.workable)[0];
+  if(after) return {text:'Wind drops leaves through '+lastDrop.ds+'. Best single visit: '+after.ds+' (gusts '+after.maxGust+' mph), after the last drop day.',ds:after.ds};
+  return {text:'Leaf-drop wind continues through the end of the forecast ('+lastDrop.ds+'). A return visit is likely; no workable day after the last drop yet.'};
+}
+// </core>
+
+const $=id=>document.getElementById(id);
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch(e){return f;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let settings=Object.assign({},DEFAULTS,store.get('lw_settings',{}));
+let last=null; // last outlook snapshot
+
+function tab(name){
+  ['outlook','log','set'].forEach(t=>$('tab-'+t).classList.toggle('hide',t!==name));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  if(name==='log') renderLog();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+
+async function geocode(q){
+  const m=q.match(/^\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*$/);
+  if(m) return {lat:+m[1],lon:+m[2],name:'Coordinates '+m[1]+', '+m[2]};
+  const u='https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q='+encodeURIComponent(q);
+  const r=await fetch(u,{headers:{'Accept':'application/json'}});
+  if(!r.ok) throw new Error('Address lookup failed ('+r.status+')');
+  const j=await r.json();
+  if(!j.length) throw new Error('Address not found. Add the city and ZIP, or type coordinates like 33.95, -84.00');
+  return {lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name};
+}
+async function weather(lat,lon){
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+
+    '&hourly=wind_gusts_10m,wind_speed_10m,wind_direction_10m,precipitation&wind_speed_unit=mph&precipitation_unit=mm'+
+    '&past_days=3&forecast_days=6&timezone=auto';
+  const r=await fetch(u);
+  if(!r.ok) throw new Error('Weather lookup failed ('+r.status+')');
+  return r.json();
+}
+function localToday(){return new Date().toLocaleDateString('en-CA');}
+
+async function run(){
+  const q=$('addr').value.trim();
+  if(!q){$('msg').textContent='Enter an address first.';return;}
+  $('msg').className='note';$('msg').textContent='Looking up address and wind forecast...';$('result').innerHTML='';
+  try{
+    const g=await geocode(q);
+    const w=await weather(g.lat,g.lon);
+    const days=buildDays(w.hourly,localToday(),settings);
+    if(!days.length) throw new Error('No wind data returned.');
+    const rec=recommend(days,settings);
+    last={address:q,place:g.name,days,rec};
+    store.set('lw_lastaddr',q);
+    $('msg').textContent=g.name;
+    render();
+  }catch(e){
+    $('msg').className='note err';
+    $('msg').textContent=e.message+(e instanceof TypeError?' (No connection to the weather service. Check your signal.)':'');
+  }
+}
+function render(){
+  if(!last) return;
+  const {days,rec}=last;
+  let h='<div class="card banner"><b>'+esc(rec.text)+'</b></div>';
+  days.forEach(d=>{
+    const nm=d.k<0?'Past '+(-d.k)+'d':d.k===0?'Today':'+'+d.k+' day'+(d.k>1?'s':'');
+    const wd=new Date(d.ds+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    const col=d.label==='Low'?'var(--low)':d.label==='Medium'?'var(--med)':'var(--high)';
+    const flags=[d.rain>=2?'wet leaves ('+d.rain+' mm)':'',d.workable?'':'too gusty to work',d.ds===rec.ds?'★ best service day':''].filter(Boolean);
+    h+='<div class="day '+(d.k<0?'past':'')+(d.k===0?' today':'')+'">'+
+      '<div class="dl"><b>'+esc(nm)+'</b>'+esc(wd)+'</div>'+
+      '<div class="mid"><span class="pill '+d.label+'">'+d.label+' · '+d.prob+'%</span>'+
+      '<div class="bar"><i style="width:'+d.prob+'%;background:'+col+'"></i></div>'+
+      '<div class="meta">Wind-trigger '+d.pWind+'% × season '+d.season+'% · '+d.hoursOver+' h ≥ '+settings.t1+' mph'+(flags.length?' · '+esc(flags.join(' · ')):'')+'</div></div>'+
+      '<div class="big">'+d.maxGust+'<small>mph gust '+esc(compass(d.dirAtMax))+'</small></div></div>';
+  });
+  h+='<button class="ghost" id="tolog">Log a job at this address</button>'+
+     '<div class="note">Percent = chance that wind alone shakes loose enough leaves to bring you back. Past days show what already fell. Gust direction is where the wind blows from.</div>';
+  $('result').innerHTML=h;
+  $('tolog').onclick=()=>{$('l-addr').value=last.address;tab('log');};
+}
+
+const AMT=['None','Light','Medium','Heavy','Very heavy'];
+['l-before','l-after'].forEach(id=>{$(id).innerHTML=AMT.map(a=>'<option>'+a+'</option>').join('');});
+$('l-before').value='Medium';$('l-after').value='None';
+function renderLog(){
+  const logs=store.get('lw_logs',[]);
+  if(!logs.length){$('loglist').innerHTML='<div class="note">No jobs logged yet.</div>';return;}
+  const withMin=logs.filter(l=>l.min>0);
+  const avg=withMin.length?Math.round(withMin.reduce((a,l)=>a+l.min,0)/withMin.length):null;
+  $('loglist').innerHTML=(avg?'<div class="note">'+logs.length+' jobs · avg '+avg+' min</div>':'')+
+    logs.slice().reverse().map(l=>'<div class="log"><b>'+esc(l.address)+'</b><div class="meta">'+esc(l.date)+' · '+esc(l.before)+' → '+esc(l.after)+
+      (l.min?' · '+esc(l.min)+' min':'')+(l.lot?' · '+esc(l.lot)+' sq ft':'')+'</div>'+
+      (l.trees?'<div class="meta">Trees: '+esc(l.trees)+'</div>':'')+
+      (l.notes?'<div class="meta">'+esc(l.notes)+'</div>':'')+
+      (l.snap?'<div class="meta">Forecast then: today max gust '+esc(l.snap.todayGust)+' mph, drop chance '+esc(l.snap.todayProb)+'%, past 3-day max gust '+esc(l.snap.pastMax)+' mph</div>':'')+
+      '<button class="ghost small" data-del="'+esc(l.id)+'">Delete</button></div>').join('');
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    store.set('lw_logs',store.get('lw_logs',[]).filter(l=>String(l.id)!==b.dataset.del));renderLog();});
+}
+$('l-save').onclick=()=>{
+  const addr=$('l-addr').value.trim();
+  if(!addr){alert_('Enter the address.');return;}
+  let snap=null;
+  if(last&&last.address===addr){
+    const t=last.days.find(d=>d.k===0), p=last.days.filter(d=>d.k<0);
+    snap={todayGust:t?t.maxGust:null,todayProb:t?t.prob:null,pastMax:p.length?Math.max(...p.map(d=>d.maxGust)):null};
+  }
+  const logs=store.get('lw_logs',[]);
+  logs.push({id:Date.now(),date:localToday(),address:addr,lot:+$('l-lot').value||null,min:+$('l-min').value||null,
+    before:$('l-before').value,after:$('l-after').value,trees:$('l-trees').value.trim(),notes:$('l-notes').value.trim(),snap});
+  store.set('lw_logs',logs);
+  ['l-lot','l-min','l-trees','l-notes'].forEach(i=>$(i).value='');
+  renderLog();alert_('Saved.');
+};
+function alert_(t){const m=document.createElement('div');m.textContent=t;
+  m.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 20px);transform:translateX(-50%);background:var(--acc);color:#1a1405;padding:10px 18px;border-radius:99px;font-weight:700;z-index:9';
+  document.body.appendChild(m);setTimeout(()=>m.remove(),1800);}
+$('l-export').onclick=()=>{
+  const logs=store.get('lw_logs',[]);
+  const cols=['date','address','lot','min','before','after','trees','notes'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const csv=[cols.concat(['todayGust','todayProb','pastMax']).join(',')].concat(logs.map(l=>
+    cols.map(c=>q(l[c])).concat([q(l.snap&&l.snap.todayGust),q(l.snap&&l.snap.todayProb),q(l.snap&&l.snap.pastMax)]).join(','))).join('\n');
+  const ta=$('l-csv');ta.value=csv;ta.classList.remove('hide');ta.select();
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='leaf-jobs.csv';a.click();}catch(e){}
+};
+
+function loadSettings(){['t1','t2','t3'].forEach(k=>$(k).value=settings[k]);$('tw').value=settings.work;}
+$('s-save').onclick=()=>{
+  const t1=+$('t1').value,t2=+$('t2').value,t3=+$('t3').value,w=+$('tw').value;
+  if(!(t1>0&&t2>t1&&t3>t2&&w>0)){alert_('Levels must increase: 1 < 2 < 3');return;}
+  settings={t1,t2,t3,work:w};store.set('lw_settings',settings);alert_('Saved.');
+  if(last){last.days=null;run();}
+};
+$('s-reset').onclick=()=>{settings=Object.assign({},DEFAULTS);store.set('lw_settings',settings);loadSettings();alert_('Reset.');};
+$('go').onclick=run;
+$('addr').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+$('addr').value=store.get('lw_lastaddr','');
+loadSettings();
+</script>
+</body>
+</html>
