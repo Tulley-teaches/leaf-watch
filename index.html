@@ -48,6 +48,8 @@ nav button.on{color:var(--acc)}
 .trow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .quote{font-size:34px;font-weight:800;color:var(--acc);margin:12px 0 2px}
 .quote small{font-size:14px;color:var(--mute);font-weight:500}
+.ph{padding:10px 0;border-top:1px solid var(--line)}
+.ph img{width:100%;max-height:240px;object-fit:cover;border-radius:10px;background:var(--card2);display:block;margin-bottom:8px;min-height:60px}
 .note{font-size:12px;color:var(--mute);margin-top:8px}
 </style>
 </head>
@@ -381,10 +383,10 @@ function render(){
       '<div class="meta">Wind-trigger '+d.pWind+'% × '+(last.trees&&last.trees.length?'trees ':'season ')+d.season+'% · '+d.hoursOver+' h ≥ '+settings.t1+' mph'+(flags.length?' · '+esc(flags.join(' · ')):'')+'</div></div>'+
       '<div class="big">'+d.maxGust+'<small>mph gust '+esc(compass(d.dirAtMax))+'</small></div></div>';
   });
-  h+=treeCard()+quoteCard()+'<button class="ghost" id="tolog">Log a job at this address</button>'+
+  h+=treeCard()+photoCard()+quoteCard()+'<button class="ghost" id="tolog">Log a job at this address</button>'+
      '<div class="note">Percent = chance that wind alone shakes loose enough leaves to bring you back. Past days show what already fell. Forecast accuracy drops after about day 5, so treat day +6 as a rough heads-up. Gust direction is where the wind blows from.</div>';
   $('result').innerHTML=h;
-  wireTrees();wireQuote();
+  wireTrees();wirePhotos();wireQuote();
   $('tolog').onclick=()=>{
     const p=propGet(last.key),q=quote({type:p.type||'res',acres:p.acres||0.25,load:p.load||'auto',trees:last.trees},getP());
     $('l-addr').value=last.address;$('l-trees').value=treeSummary(last.trees);
@@ -458,6 +460,98 @@ function wireQuote(){
   document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>upd({acres:+b.dataset.ac}));
   $('q-save').onclick=()=>{const was=!!propGet(last.key).saved;upd({saved:!was});alert_(was?'Removed.':'Saved to Properties.');};
 }
+const IDB={
+  db:null,
+  open(){return new Promise((res,rej)=>{
+    if(this.db) return res(this.db);
+    if(!window.indexedDB) return rej(new Error('Photo storage is not available on this device.'));
+    const r=indexedDB.open('leafwatch',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('photos');
+    r.onsuccess=()=>{this.db=r.result;res(this.db);};
+    r.onerror=()=>rej(r.error||new Error('Photo storage failed.'));
+  });},
+  async tx(mode,fn){
+    const db=await this.open();
+    return new Promise((res,rej)=>{
+      const t=db.transaction('photos',mode);const req=fn(t.objectStore('photos'));
+      t.oncomplete=()=>res(req&&req.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);
+    });
+  },
+  put(id,b){return this.tx('readwrite',s=>s.put(b,id));},
+  get(id){return this.tx('readonly',s=>s.get(id));},
+  del(id){return this.tx('readwrite',s=>s.delete(id));}
+};
+function shrink(file,max){
+  max=max||1280;
+  return new Promise((res,rej)=>{
+    const img=new Image(),u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const s=Math.min(1,max/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(b=>b?res(b):rej(new Error('Could not process that photo.')),'image/jpeg',0.75);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Could not read that photo.'));};
+    img.src=u;
+  });
+}
+function photoCard(){
+  const photos=propGet(last.key).photos||[];
+  let h='<div class="card"><b>📷 Tree photos</b><div class="note">Take or pick photos of the trees here. Tag a species, then tap Add to trees to put it in this property\'s tree list. Photos stay on this phone.</div>'+
+    '<div class="row" style="margin-top:8px"><button id="ph-cam">Take photo</button><button class="ghost" id="ph-lib">From library</button></div>'+
+    '<input id="ph-in-cam" class="hide" type="file" accept="image/*" capture="environment">'+
+    '<input id="ph-in-lib" class="hide" type="file" accept="image/*" multiple>'+
+    '<div id="ph-msg" class="note"></div>';
+  const opts='<option value="">Species: not sure</option>'+SPECIES.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
+  photos.forEach(p=>{
+    h+='<div class="ph"><img data-img="'+esc(p.id)+'" alt="Tree photo"><div class="meta">'+esc(new Date(p.ts).toLocaleDateString('en-US',{month:'short',day:'numeric'}))+'</div>'+
+      '<select data-sp="'+esc(p.id)+'">'+opts+'</select>'+
+      '<div class="row" style="margin-top:8px"><button class="ghost small" data-addsp="'+esc(p.id)+'">+ Add to trees</button><button class="ghost small" data-delph="'+esc(p.id)+'">Delete photo</button></div></div>';
+  });
+  return h+'</div>';
+}
+function wirePhotos(){
+  const key=last.key;
+  const photos=()=>(propGet(key).photos||[]).map(p=>Object.assign({},p));
+  const addFiles=async files=>{
+    const arr=Array.from(files||[]);if(!arr.length) return;
+    $('ph-msg').textContent='Saving '+arr.length+' photo'+(arr.length>1?'s':'')+'...';
+    const list=photos();let bad='';
+    for(const f of arr){
+      try{const b=await shrink(f);const id='p'+Date.now()+Math.random().toString(36).slice(2,6);await IDB.put(id,b);list.push({id,ts:Date.now(),species:''});}
+      catch(e){bad=(e&&e.message)||'Could not save the photo.';}
+    }
+    propSet(key,{photos:list});
+    if(last&&last.key===key){render();if(bad&&$('ph-msg')){$('ph-msg').className='note err';$('ph-msg').textContent=bad;}}
+  };
+  $('ph-cam').onclick=()=>$('ph-in-cam').click();
+  $('ph-lib').onclick=()=>$('ph-in-lib').click();
+  ['ph-in-cam','ph-in-lib'].forEach(id=>$(id).onchange=e=>addFiles(e.target.files));
+  document.querySelectorAll('[data-sp]').forEach(s=>{
+    const p=photos().find(x=>x.id===s.dataset.sp);s.value=p?p.species:'';
+    s.onchange=()=>{const l=photos();const q=l.find(x=>x.id===s.dataset.sp);if(q){q.species=s.value;propSet(key,{photos:l});}};
+  });
+  document.querySelectorAll('[data-addsp]').forEach(b=>b.onclick=()=>{
+    const p=photos().find(x=>x.id===b.dataset.addsp);
+    if(!p||!p.species){alert_('Pick a species first.');return;}
+    const trees=(last.trees||[]).map(t=>Object.assign({},t));
+    const t=trees.find(x=>x.id===p.species);if(t)t.count++;else trees.push({id:p.species,count:1});
+    setTrees(key,trees);recompute();render();alert_('Added to trees.');
+  });
+  document.querySelectorAll('[data-delph]').forEach(b=>b.onclick=async()=>{
+    try{await IDB.del(b.dataset.delph);}catch(e){}
+    propSet(key,{photos:photos().filter(x=>x.id!==b.dataset.delph)});render();
+  });
+  hydratePhotos();
+}
+let phUrls=[];
+async function hydratePhotos(){
+  phUrls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});phUrls=[];
+  for(const img of Array.from(document.querySelectorAll('[data-img]'))){
+    try{const b=await IDB.get(img.dataset.img);if(b){const u=URL.createObjectURL(b);phUrls.push(u);img.src=u;}else img.alt='Photo missing';}
+    catch(e){img.alt='Photo unavailable';}
+  }
+}
 const TYPE_NAME={res:'Residential',hoa:'HOA',com:'Commercial'};
 let outlooks={};
 function renderProps(){
@@ -470,7 +564,7 @@ function renderProps(){
   list.sort((a,b)=>(b.o?b.o.peak:-1)-(a.o?a.o.peak:-1));
   const fmt=ds=>new Date(ds+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
   $('proplist').innerHTML=list.map(x=>'<div class="log"><b>'+esc(x.p.address)+'</b>'+
-    '<div class="meta">'+esc(TYPE_NAME[x.p.type||'res'])+' · '+x.q.acres+' ac · $'+x.q.price+' per visit'+(x.p.trees&&x.p.trees.length?' · '+esc(treeSummary(x.p.trees)):'')+'</div>'+
+    '<div class="meta">'+esc(TYPE_NAME[x.p.type||'res'])+' · '+x.q.acres+' ac · $'+x.q.price+' per visit'+(x.p.trees&&x.p.trees.length?' · '+esc(treeSummary(x.p.trees)):'')+(x.p.photos&&x.p.photos.length?' · 📷 '+x.p.photos.length:'')+'</div>'+
     (x.o?'<div style="margin:6px 0"><span class="pill '+x.o.label+'">'+x.o.label+' · '+x.o.peak+'%</span> <span class="meta">peak in next 3 days ('+esc(fmt(x.o.peakDs))+')'+(x.o.best?' · best visit '+esc(fmt(x.o.best)):'')+'</span></div>':'<div class="meta">Not refreshed yet.</div>')+
     '<div class="row"><button class="ghost small" data-open="'+esc(x.key)+'">Open</button><button class="ghost small" data-rm="'+esc(x.key)+'">Remove</button></div></div>').join('');
   document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openProp(b.dataset.open));
@@ -582,6 +676,7 @@ $('go').onclick=run;
 $('addr').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
 $('addr').value=store.get('lw_lastaddr','');
 loadSettings();loadPricing();
+try{if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();}catch(e){}
 </script>
 </body>
 </html>
