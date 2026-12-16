@@ -46,6 +46,8 @@ nav button.on{color:var(--acc)}
 .log{border-top:1px solid var(--line);padding:10px 0}
 .log:first-child{border-top:0}
 .trow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.quote{font-size:34px;font-weight:800;color:var(--acc);margin:12px 0 2px}
+.quote small{font-size:14px;color:var(--mute);font-weight:500}
 .note{font-size:12px;color:var(--mute);margin-top:8px}
 </style>
 </head>
@@ -63,6 +65,13 @@ nav button.on{color:var(--acc)}
   <div id="result"></div>
 </section>
 
+<section id="tab-props" class="hide">
+  <div class="card"><b>Saved properties</b>
+    <div class="note">After you refresh, the list is ranked by the chance of a leaf-drop wind event in the next 3 days.</div>
+    <button id="p-refresh">Refresh outlooks</button><div id="p-msg" class="note"></div></div>
+  <div class="card" id="proplist"></div>
+</section>
+
 <section id="tab-log" class="hide">
   <div class="card">
     <b>Log a job</b>
@@ -75,6 +84,7 @@ nav button.on{color:var(--acc)}
       <div><label>Leaves BEFORE</label><select id="l-before"></select></div>
       <div><label>Leaves AFTER</label><select id="l-after"></select></div>
     </div>
+    <label>Price charged ($)</label><input id="l-price" type="number" inputmode="decimal">
     <label>Trees on property (species, pines, etc.)</label><input id="l-trees" placeholder="2 oaks, 3 loblolly pines, sweetgum">
     <label>Notes (wind that day, return visit needed?)</label><textarea id="l-notes"></textarea>
     <button id="l-save">Save job</button>
@@ -99,6 +109,40 @@ nav button.on{color:var(--acc)}
     <button id="s-save">Save settings</button>
     <button class="ghost" id="s-reset">Reset to defaults</button>
   </div>
+  <div class="card">
+    <b>Pricing</b>
+    <div class="note">Residential price per visit by lot size, before leaf-load and pine adjustments.</div>
+    <div class="row">
+      <div><label>¼ acre $</label><input id="p-t25" type="number" inputmode="decimal"></div>
+      <div><label>½ acre $</label><input id="p-t50" type="number" inputmode="decimal"></div>
+      <div><label>¾ acre $</label><input id="p-t75" type="number" inputmode="decimal"></div>
+      <div><label>1 acre $</label><input id="p-t100" type="number" inputmode="decimal"></div>
+    </div>
+    <label>Minimum charge per visit ($)</label><input id="p-min" type="number" inputmode="decimal">
+    <label>Leaf-load multipliers (Light is always 1.0)</label>
+    <div class="row">
+      <div><label>Moderate</label><input id="p-m1" type="number" step="0.05" inputmode="decimal"></div>
+      <div><label>Heavy</label><input id="p-m2" type="number" step="0.05" inputmode="decimal"></div>
+      <div><label>Very heavy</label><input id="p-m3" type="number" step="0.05" inputmode="decimal"></div>
+    </div>
+    <label>Pine needle add-on (%)</label>
+    <div class="row">
+      <div><label>1 to 3 pines</label><input id="p-pine" type="number" inputmode="decimal"></div>
+      <div><label>4 or more pines</label><input id="p-pine2" type="number" inputmode="decimal"></div>
+    </div>
+    <label>HOA and commercial bids</label>
+    <div class="row">
+      <div><label>HOA $/hour</label><input id="p-hoa" type="number" inputmode="decimal"></div>
+      <div><label>Commercial $/hour</label><input id="p-com" type="number" inputmode="decimal"></div>
+      <div><label>Acres per hour</label><input id="p-aph" type="number" step="0.05" inputmode="decimal"></div>
+    </div>
+    <label>Season packages: visits and percent off</label>
+    <div class="row"><div><label>Starter visits</label><input id="p-v1" type="number" inputmode="numeric"></div><div><label>% off</label><input id="p-d1" type="number" inputmode="decimal"></div></div>
+    <div class="row"><div><label>Standard visits</label><input id="p-v2" type="number" inputmode="numeric"></div><div><label>% off</label><input id="p-d2" type="number" inputmode="decimal"></div></div>
+    <div class="row"><div><label>Premium visits</label><input id="p-v3" type="number" inputmode="numeric"></div><div><label>% off</label><input id="p-d3" type="number" inputmode="decimal"></div></div>
+    <button id="p-save">Save pricing</button>
+    <button class="ghost" id="p-reset">Reset pricing</button>
+  </div>
   <div class="card note">
     <b>How the score works</b><br>
     Each hour's gust earns points (levels above). Points become a wind-trigger chance, which is multiplied by a time-of-year weight. With no trees added, that is a generic Atlanta-area season (peaking early to mid November). With trees added for a property, it is a mix of those species' own drop timing, weighted by how many leaves each produces. This is a starting estimate, not a calibrated forecast. Your job log is how it gets better.
@@ -107,6 +151,7 @@ nav button.on{color:var(--acc)}
 
 <nav>
   <button data-tab="outlook" class="on">Outlook</button>
+  <button data-tab="props">Properties</button>
   <button data-tab="log">Job log</button>
   <button data-tab="set">Settings</button>
 </nav>
@@ -165,6 +210,45 @@ function treeWeight(ds,trees){
 }
 function treeLoad(trees){return (trees||[]).reduce((a,t)=>{const sp=SPECIES.find(x=>x.id===t.id);return a+(sp?sp.load*(t.count||1):0);},0);}
 function loadLabel(x){return x<6?'Light':x<15?'Moderate':x<30?'Heavy':'Very heavy';}
+const PRICING_DEFAULTS={
+  tiers:[[0.25,25],[0.5,55],[0.75,75],[1,100]],minCharge:25,
+  mult:{Light:1,Moderate:1.15,Heavy:1.35,'Very heavy':1.6},
+  pine:10,pineMany:15,hoaRate:55,comRate:65,acresPerHour:0.35,
+  packs:[{name:'Starter',visits:3,disc:10},{name:'Standard',visits:4,disc:15},{name:'Premium',visits:6,disc:20}]
+};
+const MARKET=[[0.25,180,255],[0.5,205,505],[0.75,305,755],[1,405,1010]]; // Angi, Atlanta-area, per cleanup
+function tierPrice(ac,tiers,min){
+  if(ac<=tiers[0][0]) return Math.max(min,tiers[0][1]*ac/tiers[0][0]);
+  for(let i=1;i<tiers.length;i++){
+    if(ac<=tiers[i][0]){const [a0,p0]=tiers[i-1],[a1,p1]=tiers[i];return p0+(p1-p0)*(ac-a0)/(a1-a0);}
+  }
+  const n=tiers.length,[a0,p0]=tiers[n-2],[a1,p1]=tiers[n-1];
+  return p1+(p1-p0)/(a1-a0)*(ac-a1);
+}
+function pineCount(trees){return (trees||[]).reduce((a,t)=>a+((t.id==='loblolly'||t.id==='whitepine')?(t.count||0):0),0);}
+function round5(x){return Math.round(x/5)*5;}
+function quote(o,P){
+  const acres=Math.max(0.05,+o.acres||0.25);
+  const load=(o.load&&o.load!=='auto')?o.load:loadLabel(treeLoad(o.trees));
+  let base,hours=null,basis;
+  if(o.type==='hoa'||o.type==='com'){
+    const rate=o.type==='hoa'?P.hoaRate:P.comRate;
+    hours=acres/P.acresPerHour;base=Math.max(P.minCharge,hours*rate);
+    basis='est. '+hours.toFixed(1)+' h × $'+rate+'/h';
+  }else{base=tierPrice(acres,P.tiers,P.minCharge);basis='size tier';}
+  const mult=P.mult[load]||1,pines=pineCount(o.trees);
+  const pinePct=pines>=4?P.pineMany:pines>0?P.pine:0;
+  const price=Math.max(P.minCharge,round5(base*mult*(1+pinePct/100)));
+  return {acres,load,base:Math.round(base),mult,pines,pinePct,hours,basis,price};
+}
+function packages(price,packs){
+  return packs.map(p=>{const per=Math.max(5,round5(price*(1-p.disc/100)));const total=per*p.visits;
+    return {name:p.name,visits:p.visits,disc:p.disc,per,total,monthly:Math.round(total/3)};});
+}
+function marketRange(ac){
+  let b=MARKET[0];MARKET.forEach(m=>{if(Math.abs(m[0]-ac)<Math.abs(b[0]-ac))b=m;});
+  return {size:b[0],lo:b[1],hi:b[2]};
+}
 function windPoints(g,s){return g>=s.t3?3:g>=s.t2?2:g>=s.t1?1:0;}
 function compass(deg){
   if(deg==null||isNaN(deg)) return '–';
@@ -225,9 +309,10 @@ let settings=Object.assign({},DEFAULTS,store.get('lw_settings',{}));
 let last=null; // last outlook snapshot
 
 function tab(name){
-  ['outlook','log','set'].forEach(t=>$('tab-'+t).classList.toggle('hide',t!==name));
+  ['outlook','props','log','set'].forEach(t=>$('tab-'+t).classList.toggle('hide',t!==name));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
   if(name==='log') renderLog();
+  if(name==='props') renderProps();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
@@ -263,7 +348,7 @@ async function run(){
     const g=await geocode(q);
     const w=await weather(g.lat,g.lon);
     if(!buildDays(w.hourly,localToday(),settings).length) throw new Error('No wind data returned.');
-    last={address:q,place:g.name,key:g.lat.toFixed(4)+','+g.lon.toFixed(4),hourly:w.hourly};
+    last={address:q,place:g.name,key:g.lat.toFixed(4)+','+g.lon.toFixed(4),lat:g.lat,lon:g.lon,hourly:w.hourly};
     recompute();
     store.set('lw_lastaddr',q);
     $('msg').textContent=g.name;
@@ -273,8 +358,8 @@ async function run(){
     $('msg').textContent=e.message+(e instanceof TypeError?' (No connection to the weather service. Check your signal.)':'');
   }
 }
-function propsGet(key){const p=store.get('lw_props',{});return (p[key]||{}).trees||[];}
-function setTrees(key,trees){const p=store.get('lw_props',{});p[key]={address:last.address,trees};store.set('lw_props',p);}
+function propsGet(key){return propGet(key).trees||[];}
+function setTrees(key,trees){propSet(key,{trees});}
 function recompute(){
   last.trees=propsGet(last.key);
   last.days=buildDays(last.hourly,localToday(),settings,last.trees);
@@ -296,11 +381,14 @@ function render(){
       '<div class="meta">Wind-trigger '+d.pWind+'% × '+(last.trees&&last.trees.length?'trees ':'season ')+d.season+'% · '+d.hoursOver+' h ≥ '+settings.t1+' mph'+(flags.length?' · '+esc(flags.join(' · ')):'')+'</div></div>'+
       '<div class="big">'+d.maxGust+'<small>mph gust '+esc(compass(d.dirAtMax))+'</small></div></div>';
   });
-  h+=treeCard()+'<button class="ghost" id="tolog">Log a job at this address</button>'+
+  h+=treeCard()+quoteCard()+'<button class="ghost" id="tolog">Log a job at this address</button>'+
      '<div class="note">Percent = chance that wind alone shakes loose enough leaves to bring you back. Past days show what already fell. Forecast accuracy drops after about day 5, so treat day +6 as a rough heads-up. Gust direction is where the wind blows from.</div>';
   $('result').innerHTML=h;
-  wireTrees();
-  $('tolog').onclick=()=>{$('l-addr').value=last.address;$('l-trees').value=treeSummary(last.trees);tab('log');};
+  wireTrees();wireQuote();
+  $('tolog').onclick=()=>{
+    const p=propGet(last.key),q=quote({type:p.type||'res',acres:p.acres||0.25,load:p.load||'auto',trees:last.trees},getP());
+    $('l-addr').value=last.address;$('l-trees').value=treeSummary(last.trees);
+    $('l-lot').value=Math.round(q.acres*43560);$('l-price').value=q.price;tab('log');};
 }
 
 function treeSummary(trees){return (trees||[]).map(t=>{const sp=SPECIES.find(x=>x.id===t.id);return sp?t.count+' '+sp.name:'';}).filter(Boolean).join(', ');}
@@ -325,6 +413,99 @@ function wireTrees(){
   if(add) add.onclick=()=>{const id=$('t-add').value;const trees=(last.trees||[]).map(t=>Object.assign({},t));
     const t=trees.find(x=>x.id===id);if(t)t.count++;else trees.push({id,count:1});upd(trees);};
 }
+function getP(){
+  const s=settings.pricing||{};
+  return Object.assign({},PRICING_DEFAULTS,s,{mult:Object.assign({},PRICING_DEFAULTS.mult,s.mult||{})});
+}
+function propGet(key){return store.get('lw_props',{})[key]||{};}
+function propSet(key,patch){
+  const p=store.get('lw_props',{});
+  p[key]=Object.assign({address:last.address,lat:last.lat,lon:last.lon},p[key]||{},patch);
+  store.set('lw_props',p);
+}
+function quoteCard(){
+  const p=propGet(last.key),P=getP();
+  const o={type:p.type||'res',acres:p.acres||0.25,load:p.load||'auto',trees:last.trees||[]};
+  const q=quote(o,P),pk=packages(q.price,P.packs);
+  let h='<div class="card"><b>💲 Price quote</b>'+
+    '<label>Customer type</label><select id="q-type"><option value="res">Residential</option><option value="hoa">HOA (bid by site)</option><option value="com">Commercial (bid by site)</option></select>'+
+    '<label>Lot size (acres)</label><input id="q-acres" type="number" step="0.05" min="0.05" inputmode="decimal" value="'+q.acres+'">'+
+    '<div class="row" style="margin-top:8px">'+[[0.25,'¼'],[0.5,'½'],[0.75,'¾'],[1,'1']].map(a=>'<button class="ghost small" data-ac="'+a[0]+'">'+a[1]+' ac</button>').join('')+'</div>'+
+    '<label>Leaf load</label><select id="q-load"><option value="auto">Auto from trees ('+esc(loadLabel(treeLoad(o.trees)))+')</option>'+
+    ['Light','Moderate','Heavy','Very heavy'].map(x=>'<option>'+x+'</option>').join('')+'</select>'+
+    '<div class="quote">$'+q.price+'<small> per visit</small></div>'+
+    '<div class="note">Base $'+q.base+' ('+esc(q.basis)+') × '+esc(q.load)+' load ×'+q.mult+(q.pinePct?' + '+q.pinePct+'% pine needles ('+q.pines+' pines)':'')+'</div>';
+  if(o.type==='res'){
+    const m=marketRange(q.acres);
+    h+='<div class="note">Atlanta-area market range for about '+m.size+' acre: $'+m.lo+' to $'+m.hi+' per cleanup (Angi).'+
+       (q.price<m.lo?' Your price is below that range. That can work for a launch offer, but check that it covers your time.':'')+'</div>';
+  }else{
+    h+='<div class="note">HOA and commercial sites are usually bid from the site size, as an hourly estimate, a flat per-visit price, or a seasonal contract. This estimates hours as acres ÷ your acres-per-hour, times your hourly rate. Set both in Settings.</div>';
+  }
+  h+='<b style="display:block;margin-top:12px">Season packages</b>'+pk.map(x=>
+    '<div class="trow"><span><b>'+esc(x.name)+'</b> · '+x.visits+' visits<br><span class="meta">$'+x.per+' per visit · '+x.disc+'% off</span></span>'+
+    '<span style="text-align:right"><b>$'+x.total+'</b><br><span class="meta">about $'+x.monthly+'/mo for 3 months</span></span></div>').join('')+
+    '<button id="q-save">'+(p.saved?'✓ Saved (tap to remove)':'Save property')+'</button></div>';
+  return h;
+}
+function wireQuote(){
+  const p=propGet(last.key);
+  $('q-type').value=p.type||'res';$('q-load').value=p.load||'auto';
+  const upd=patch=>{propSet(last.key,patch);render();};
+  $('q-type').onchange=e=>upd({type:e.target.value});
+  $('q-load').onchange=e=>upd({load:e.target.value});
+  $('q-acres').onchange=e=>{const v=parseFloat(e.target.value);if(v>0)upd({acres:v});};
+  document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>upd({acres:+b.dataset.ac}));
+  $('q-save').onclick=()=>{const was=!!propGet(last.key).saved;upd({saved:!was});alert_(was?'Removed.':'Saved to Properties.');};
+}
+const TYPE_NAME={res:'Residential',hoa:'HOA',com:'Commercial'};
+let outlooks={};
+function renderProps(){
+  const props=store.get('lw_props',{}),P=getP();
+  const list=Object.keys(props).filter(k=>props[k].saved).map(k=>{
+    const p=props[k];
+    return {key:k,p,q:quote({type:p.type||'res',acres:p.acres||0.25,load:p.load||'auto',trees:p.trees||[]},P),o:outlooks[k]};
+  });
+  if(!list.length){$('proplist').innerHTML='<div class="note">No saved properties yet. Look up an address, set the type and lot size in the price quote, and tap Save property.</div>';return;}
+  list.sort((a,b)=>(b.o?b.o.peak:-1)-(a.o?a.o.peak:-1));
+  const fmt=ds=>new Date(ds+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  $('proplist').innerHTML=list.map(x=>'<div class="log"><b>'+esc(x.p.address)+'</b>'+
+    '<div class="meta">'+esc(TYPE_NAME[x.p.type||'res'])+' · '+x.q.acres+' ac · $'+x.q.price+' per visit'+(x.p.trees&&x.p.trees.length?' · '+esc(treeSummary(x.p.trees)):'')+'</div>'+
+    (x.o?'<div style="margin:6px 0"><span class="pill '+x.o.label+'">'+x.o.label+' · '+x.o.peak+'%</span> <span class="meta">peak in next 3 days ('+esc(fmt(x.o.peakDs))+')'+(x.o.best?' · best visit '+esc(fmt(x.o.best)):'')+'</span></div>':'<div class="meta">Not refreshed yet.</div>')+
+    '<div class="row"><button class="ghost small" data-open="'+esc(x.key)+'">Open</button><button class="ghost small" data-rm="'+esc(x.key)+'">Remove</button></div></div>').join('');
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openProp(b.dataset.open));
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{
+    const p=store.get('lw_props',{});if(p[b.dataset.rm]){p[b.dataset.rm].saved=false;store.set('lw_props',p);}renderProps();});
+}
+async function openProp(key){
+  const p=store.get('lw_props',{})[key];if(!p||p.lat==null) return;
+  tab('outlook');$('addr').value=p.address;$('msg').className='note';$('msg').textContent='Loading...';$('result').innerHTML='';
+  try{
+    const w=await weather(p.lat,p.lon);
+    last={address:p.address,place:p.address,key,lat:p.lat,lon:p.lon,hourly:w.hourly};
+    recompute();$('msg').textContent=p.address;render();
+  }catch(e){$('msg').className='note err';$('msg').textContent=e.message;}
+}
+$('p-refresh').onclick=async()=>{
+  const props=store.get('lw_props',{});
+  const keys=Object.keys(props).filter(k=>props[k].saved&&props[k].lat!=null);
+  if(!keys.length){$('p-msg').textContent='No saved properties to check.';return;}
+  $('p-msg').textContent='Checking '+keys.length+' properties...';
+  let fail=0;
+  for(const k of keys){
+    const p=props[k];
+    try{
+      const w=await weather(p.lat,p.lon);
+      const days=buildDays(w.hourly,localToday(),settings,p.trees||[]);
+      const nx=days.filter(d=>d.k>=0&&d.k<=3);
+      if(!nx.length) throw new Error('no data');
+      const pk=nx.reduce((a,d)=>d.prob>a.prob?d:a,nx[0]);
+      outlooks[k]={peak:pk.prob,label:pk.label,peakDs:pk.ds,best:recommend(days,settings).ds||null};
+    }catch(e){fail++;}
+  }
+  $('p-msg').textContent=fail?fail+' failed. Check your signal.':'Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  renderProps();
+};
 const AMT=['None','Light','Medium','Heavy','Very heavy'];
 ['l-before','l-after'].forEach(id=>{$(id).innerHTML=AMT.map(a=>'<option>'+a+'</option>').join('');});
 $('l-before').value='Medium';$('l-after').value='None';
@@ -335,7 +516,7 @@ function renderLog(){
   const avg=withMin.length?Math.round(withMin.reduce((a,l)=>a+l.min,0)/withMin.length):null;
   $('loglist').innerHTML=(avg?'<div class="note">'+logs.length+' jobs · avg '+avg+' min</div>':'')+
     logs.slice().reverse().map(l=>'<div class="log"><b>'+esc(l.address)+'</b><div class="meta">'+esc(l.date)+' · '+esc(l.before)+' → '+esc(l.after)+
-      (l.min?' · '+esc(l.min)+' min':'')+(l.lot?' · '+esc(l.lot)+' sq ft':'')+'</div>'+
+      (l.min?' · '+esc(l.min)+' min':'')+(l.price?' · $'+esc(l.price):'')+(l.lot?' · '+esc(l.lot)+' sq ft':'')+'</div>'+
       (l.trees?'<div class="meta">Trees: '+esc(l.trees)+'</div>':'')+
       (l.notes?'<div class="meta">'+esc(l.notes)+'</div>':'')+
       (l.snap?'<div class="meta">Forecast then: today max gust '+esc(l.snap.todayGust)+' mph, drop chance '+esc(l.snap.todayProb)+'%, past 3-day max gust '+esc(l.snap.pastMax)+' mph</div>':'')+
@@ -352,10 +533,10 @@ $('l-save').onclick=()=>{
     snap={todayGust:t?t.maxGust:null,todayProb:t?t.prob:null,pastMax:p.length?Math.max(...p.map(d=>d.maxGust)):null};
   }
   const logs=store.get('lw_logs',[]);
-  logs.push({id:Date.now(),date:localToday(),address:addr,lot:+$('l-lot').value||null,min:+$('l-min').value||null,
+  logs.push({id:Date.now(),date:localToday(),address:addr,lot:+$('l-lot').value||null,min:+$('l-min').value||null,price:+$('l-price').value||null,
     before:$('l-before').value,after:$('l-after').value,trees:$('l-trees').value.trim(),notes:$('l-notes').value.trim(),snap});
   store.set('lw_logs',logs);
-  ['l-lot','l-min','l-trees','l-notes'].forEach(i=>$(i).value='');
+  ['l-lot','l-min','l-price','l-trees','l-notes'].forEach(i=>$(i).value='');
   renderLog();alert_('Saved.');
 };
 function alert_(t){const m=document.createElement('div');m.textContent=t;
@@ -363,7 +544,7 @@ function alert_(t){const m=document.createElement('div');m.textContent=t;
   document.body.appendChild(m);setTimeout(()=>m.remove(),1800);}
 $('l-export').onclick=()=>{
   const logs=store.get('lw_logs',[]);
-  const cols=['date','address','lot','min','before','after','trees','notes'];
+  const cols=['date','address','lot','min','price','before','after','trees','notes'];
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const csv=[cols.concat(['todayGust','todayProb','pastMax']).join(',')].concat(logs.map(l=>
     cols.map(c=>q(l[c])).concat([q(l.snap&&l.snap.todayGust),q(l.snap&&l.snap.todayProb),q(l.snap&&l.snap.pastMax)]).join(','))).join('\n');
@@ -375,14 +556,32 @@ function loadSettings(){['t1','t2','t3'].forEach(k=>$(k).value=settings[k]);$('t
 $('s-save').onclick=()=>{
   const t1=+$('t1').value,t2=+$('t2').value,t3=+$('t3').value,w=+$('tw').value;
   if(!(t1>0&&t2>t1&&t3>t2&&w>0)){alert_('Levels must increase: 1 < 2 < 3');return;}
-  settings={t1,t2,t3,work:w};store.set('lw_settings',settings);alert_('Saved.');
+  settings=Object.assign({},settings,{t1,t2,t3,work:w});store.set('lw_settings',settings);alert_('Saved.');
   if(last){recompute();render();}
 };
-$('s-reset').onclick=()=>{settings=Object.assign({},DEFAULTS);store.set('lw_settings',settings);loadSettings();alert_('Reset.');};
+$('s-reset').onclick=()=>{settings=Object.assign({},DEFAULTS,settings.pricing?{pricing:settings.pricing}:{});store.set('lw_settings',settings);loadSettings();alert_('Reset.');};
+function loadPricing(){
+  const P=getP();
+  [['p-t25',P.tiers[0][1]],['p-t50',P.tiers[1][1]],['p-t75',P.tiers[2][1]],['p-t100',P.tiers[3][1]],['p-min',P.minCharge],
+   ['p-m1',P.mult.Moderate],['p-m2',P.mult.Heavy],['p-m3',P.mult['Very heavy']],['p-pine',P.pine],['p-pine2',P.pineMany],
+   ['p-hoa',P.hoaRate],['p-com',P.comRate],['p-aph',P.acresPerHour]].forEach(a=>$(a[0]).value=a[1]);
+  P.packs.forEach((x,i)=>{$('p-v'+(i+1)).value=x.visits;$('p-d'+(i+1)).value=x.disc;});
+}
+$('p-save').onclick=()=>{
+  const n=id=>parseFloat($(id).value);
+  const tiers=[[0.25,n('p-t25')],[0.5,n('p-t50')],[0.75,n('p-t75')],[1,n('p-t100')]];
+  const pk=[1,2,3].map(i=>({name:['Starter','Standard','Premium'][i-1],visits:n('p-v'+i),disc:n('p-d'+i)}));
+  const must=[].concat(tiers.map(t=>t[1]),[n('p-min'),n('p-m1'),n('p-m2'),n('p-m3'),n('p-hoa'),n('p-com'),n('p-aph')],pk.map(x=>x.visits));
+  if(must.some(v=>!(v>0))||!(n('p-pine')>=0)||!(n('p-pine2')>=0)||pk.some(x=>!(x.disc>=0&&x.disc<100))){alert_('Check the pricing numbers.');return;}
+  settings.pricing={tiers,minCharge:n('p-min'),mult:{Light:1,Moderate:n('p-m1'),Heavy:n('p-m2'),'Very heavy':n('p-m3')},
+    pine:n('p-pine'),pineMany:n('p-pine2'),hoaRate:n('p-hoa'),comRate:n('p-com'),acresPerHour:n('p-aph'),packs:pk};
+  store.set('lw_settings',settings);alert_('Pricing saved.');if(last)render();renderProps();
+};
+$('p-reset').onclick=()=>{delete settings.pricing;store.set('lw_settings',settings);loadPricing();alert_('Pricing reset.');if(last)render();renderProps();};
 $('go').onclick=run;
 $('addr').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
 $('addr').value=store.get('lw_lastaddr','');
-loadSettings();
+loadSettings();loadPricing();
 </script>
 </body>
 </html>
