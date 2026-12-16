@@ -45,6 +45,7 @@ nav button.on{color:var(--acc)}
 .err{color:#ffb4a2}.hide{display:none}
 .log{border-top:1px solid var(--line);padding:10px 0}
 .log:first-child{border-top:0}
+.trow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .note{font-size:12px;color:var(--mute);margin-top:8px}
 </style>
 </head>
@@ -100,7 +101,7 @@ nav button.on{color:var(--acc)}
   </div>
   <div class="card note">
     <b>How the score works</b><br>
-    Each hour's gust earns points (levels above). Points become a wind-trigger chance, which is multiplied by a time-of-year weight for the Atlanta area (low in summer, rising through October, peaking early to mid November, tapering in December). This is a starting estimate, not a calibrated forecast. Your job log is how it gets better.
+    Each hour's gust earns points (levels above). Points become a wind-trigger chance, which is multiplied by a time-of-year weight. With no trees added, that is a generic Atlanta-area season (peaking early to mid November). With trees added for a property, it is a mix of those species' own drop timing, weighted by how many leaves each produces. This is a starting estimate, not a calibrated forecast. Your job log is how it gets better.
   </div>
 </section>
 
@@ -123,6 +124,47 @@ function seasonWeight(ds){
   }
   return SEASON[SEASON.length-1][1];
 }
+const SPECIES=[
+ {id:'redmaple',name:'Red maple',load:3,curve:[265,282,305,320],floor:.02},
+ {id:'japmaple',name:'Japanese maple',load:1,curve:[290,305,322,340],floor:.02},
+ {id:'tulip',name:'Tulip poplar',load:3,curve:[265,280,305,320],floor:.02},
+ {id:'hickory',name:'Hickory / pecan',load:3,curve:[275,290,315,330],floor:.02},
+ {id:'sycamore',name:'Sycamore',load:4,curve:[270,285,315,335],floor:.02},
+ {id:'riverbirch',name:'River birch',load:2,curve:[270,285,310,325],floor:.02},
+ {id:'dogwood',name:'Dogwood',load:1,curve:[275,290,310,325],floor:.02},
+ {id:'crape',name:'Crape myrtle',load:1,curve:[295,310,330,345],floor:.02},
+ {id:'sweetgum',name:'Sweetgum',load:4,curve:[290,303,325,345],floor:.03},
+ {id:'cherry',name:'Ornamental cherry',load:2,curve:[285,300,325,345],floor:.02},
+ {id:'pear',name:'Bradford / Callery pear',load:2,curve:[305,320,345,360],floor:.02},
+ {id:'elm',name:'Elm (lacebark / Chinese)',load:2,curve:[305,320,345,370],floor:.03},
+ {id:'redoak',name:'Red oak (northern / southern)',load:4,curve:[300,318,345,375],floor:.04},
+ {id:'whiteoak',name:'White oak',load:4,curve:[300,320,350,385],floor:.05},
+ {id:'postoak',name:'Post oak',load:3,curve:[305,322,350,385],floor:.05},
+ {id:'willowoak',name:'Willow oak',load:4,curve:[310,328,355,390],floor:.05},
+ {id:'wateroak',name:'Water oak',load:4,curve:[310,330,365,410],floor:.08},
+ {id:'loblolly',name:'Loblolly / shortleaf pine',load:3,curve:[270,285,320,345],floor:.2},
+ {id:'whitepine',name:'White pine',load:3,curve:[265,278,300,320],floor:.12},
+ {id:'magnolia',name:'Southern magnolia',load:3,curve:[105,125,185,215],floor:.12},
+ {id:'other',name:'Other deciduous (not sure)',load:3,curve:null,floor:0}
+];
+function trap(n,c,f){
+  const [a,b,m,d]=c;
+  if(n<a||n>d) return f;
+  if(n<b) return f+(1-f)*(n-a)/(b-a);
+  if(n<=m) return 1;
+  return f+(1-f)*(d-n)/(d-m);
+}
+function treeWeight(ds,trees){
+  const n=dayOfYear(ds);let num=0,den=0;
+  (trees||[]).forEach(t=>{
+    const sp=SPECIES.find(x=>x.id===t.id);if(!sp)return;
+    const w=sp.curve?Math.max(trap(n,sp.curve,sp.floor),trap(n+365,sp.curve,sp.floor)):seasonWeight(ds);
+    const mass=sp.load*(t.count||1);num+=mass*w;den+=mass;
+  });
+  return den?num/den:seasonWeight(ds);
+}
+function treeLoad(trees){return (trees||[]).reduce((a,t)=>{const sp=SPECIES.find(x=>x.id===t.id);return a+(sp?sp.load*(t.count||1):0);},0);}
+function loadLabel(x){return x<6?'Light':x<15?'Moderate':x<30?'Heavy':'Very heavy';}
 function windPoints(g,s){return g>=s.t3?3:g>=s.t2?2:g>=s.t1?1:0;}
 function compass(deg){
   if(deg==null||isNaN(deg)) return '–';
@@ -131,7 +173,7 @@ function compass(deg){
 function labelFor(p){return p<25?'Low':p<55?'Medium':'High';}
 function addDays(ds,n){const [y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10);}
 // hourly = Open-Meteo hourly block. today = 'YYYY-MM-DD'
-function buildDays(hourly,today,s){
+function buildDays(hourly,today,s,trees){
   const by={};
   hourly.time.forEach((t,i)=>{
     const ds=t.slice(0,10);
@@ -143,7 +185,7 @@ function buildDays(hourly,today,s){
     if(!hrs.length) continue;
     let max=hrs[0],pts=0,rain=0,over=0;
     hrs.forEach(h=>{if(h.g>max.g)max=h;pts+=windPoints(h.g,s);rain+=h.p||0;if(h.g>=s.t1)over++;});
-    const pWind=1-Math.exp(-pts/10), season=seasonWeight(ds);
+    const pWind=1-Math.exp(-pts/10), season=(trees&&trees.length)?treeWeight(ds,trees):seasonWeight(ds);
     const prob=Math.round(pWind*season*100);
     out.push({ds,k,maxGust:Math.round(max.g),dirAtMax:max.dir,hoursOver:over,rain:Math.round(rain*10)/10,
       pWind:Math.round(pWind*100),season:Math.round(season*100),prob,label:labelFor(prob),workable:max.g<=s.work});
@@ -220,10 +262,9 @@ async function run(){
   try{
     const g=await geocode(q);
     const w=await weather(g.lat,g.lon);
-    const days=buildDays(w.hourly,localToday(),settings);
-    if(!days.length) throw new Error('No wind data returned.');
-    const rec=recommend(days,settings);
-    last={address:q,place:g.name,days,rec};
+    if(!buildDays(w.hourly,localToday(),settings).length) throw new Error('No wind data returned.');
+    last={address:q,place:g.name,key:g.lat.toFixed(4)+','+g.lon.toFixed(4),hourly:w.hourly};
+    recompute();
     store.set('lw_lastaddr',q);
     $('msg').textContent=g.name;
     render();
@@ -231,6 +272,13 @@ async function run(){
     $('msg').className='note err';
     $('msg').textContent=e.message+(e instanceof TypeError?' (No connection to the weather service. Check your signal.)':'');
   }
+}
+function propsGet(key){const p=store.get('lw_props',{});return (p[key]||{}).trees||[];}
+function setTrees(key,trees){const p=store.get('lw_props',{});p[key]={address:last.address,trees};store.set('lw_props',p);}
+function recompute(){
+  last.trees=propsGet(last.key);
+  last.days=buildDays(last.hourly,localToday(),settings,last.trees);
+  last.rec=recommend(last.days,settings);
 }
 function render(){
   if(!last) return;
@@ -245,15 +293,38 @@ function render(){
       '<div class="dl"><b>'+esc(nm)+'</b>'+esc(wd)+'</div>'+
       '<div class="mid"><span class="pill '+d.label+'">'+d.label+' · '+d.prob+'%</span>'+
       '<div class="bar"><i style="width:'+d.prob+'%;background:'+col+'"></i></div>'+
-      '<div class="meta">Wind-trigger '+d.pWind+'% × season '+d.season+'% · '+d.hoursOver+' h ≥ '+settings.t1+' mph'+(flags.length?' · '+esc(flags.join(' · ')):'')+'</div></div>'+
+      '<div class="meta">Wind-trigger '+d.pWind+'% × '+(last.trees&&last.trees.length?'trees ':'season ')+d.season+'% · '+d.hoursOver+' h ≥ '+settings.t1+' mph'+(flags.length?' · '+esc(flags.join(' · ')):'')+'</div></div>'+
       '<div class="big">'+d.maxGust+'<small>mph gust '+esc(compass(d.dirAtMax))+'</small></div></div>';
   });
-  h+='<button class="ghost" id="tolog">Log a job at this address</button>'+
+  h+=treeCard()+'<button class="ghost" id="tolog">Log a job at this address</button>'+
      '<div class="note">Percent = chance that wind alone shakes loose enough leaves to bring you back. Past days show what already fell. Forecast accuracy drops after about day 5, so treat day +6 as a rough heads-up. Gust direction is where the wind blows from.</div>';
   $('result').innerHTML=h;
-  $('tolog').onclick=()=>{$('l-addr').value=last.address;tab('log');};
+  wireTrees();
+  $('tolog').onclick=()=>{$('l-addr').value=last.address;$('l-trees').value=treeSummary(last.trees);tab('log');};
 }
 
+function treeSummary(trees){return (trees||[]).map(t=>{const sp=SPECIES.find(x=>x.id===t.id);return sp?t.count+' '+sp.name:'';}).filter(Boolean).join(', ');}
+function treeCard(){
+  const trees=last.trees||[];
+  let h='<div class="card"><b>🌳 Trees at this property</b>';
+  if(!trees.length) h+='<div class="note">No trees added yet, so the score uses a generic Atlanta-area season. Add what is on the lot for a property-specific score.</div>';
+  else h+='<div class="note">Estimated leaf load: <b>'+esc(loadLabel(treeLoad(trees)))+'</b>. The score uses these species\' drop timing.</div>';
+  trees.forEach(t=>{const sp=SPECIES.find(x=>x.id===t.id);if(!sp)return;
+    h+='<div class="trow"><span>'+esc(sp.name)+'</span><span><button class="ghost small" data-tc="'+sp.id+'" data-d="-1">−</button> <b>'+t.count+'</b> <button class="ghost small" data-tc="'+sp.id+'" data-d="1">+</button></span></div>';});
+  h+='<label>Add a species</label><div class="row"><select id="t-add">'+SPECIES.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('')+'</select><button class="small" id="t-addbtn" style="flex:0 0 auto">Add</button></div>'+
+     '<div class="note">Drop timing is a starting estimate for the Atlanta Piedmont. Your job log is how it gets sharper.</div></div>';
+  return h;
+}
+function wireTrees(){
+  const upd=trees=>{setTrees(last.key,trees);recompute();render();};
+  document.querySelectorAll('[data-tc]').forEach(b=>b.onclick=()=>{
+    const trees=(last.trees||[]).map(t=>Object.assign({},t));
+    const t=trees.find(x=>x.id===b.dataset.tc);if(t)t.count+=+b.dataset.d;
+    upd(trees.filter(x=>x.count>0));});
+  const add=$('t-addbtn');
+  if(add) add.onclick=()=>{const id=$('t-add').value;const trees=(last.trees||[]).map(t=>Object.assign({},t));
+    const t=trees.find(x=>x.id===id);if(t)t.count++;else trees.push({id,count:1});upd(trees);};
+}
 const AMT=['None','Light','Medium','Heavy','Very heavy'];
 ['l-before','l-after'].forEach(id=>{$(id).innerHTML=AMT.map(a=>'<option>'+a+'</option>').join('');});
 $('l-before').value='Medium';$('l-after').value='None';
@@ -305,7 +376,7 @@ $('s-save').onclick=()=>{
   const t1=+$('t1').value,t2=+$('t2').value,t3=+$('t3').value,w=+$('tw').value;
   if(!(t1>0&&t2>t1&&t3>t2&&w>0)){alert_('Levels must increase: 1 < 2 < 3');return;}
   settings={t1,t2,t3,work:w};store.set('lw_settings',settings);alert_('Saved.');
-  if(last){last.days=null;run();}
+  if(last){recompute();render();}
 };
 $('s-reset').onclick=()=>{settings=Object.assign({},DEFAULTS);store.set('lw_settings',settings);loadSettings();alert_('Reset.');};
 $('go').onclick=run;
